@@ -171,8 +171,10 @@ private func lerpRGB(
 
 private func skyPalette(forCamY camY: CGFloat) -> SkyPalette {
     // n is roughly the story number (BLOCK_H = 52).
-    // Arc: dusk(0) → night(38) → dawn starts(40) → full day(60) →
+    // Arc: dusk(0) → night(38) → dawn starts(46) → full day(80) →
     // climbing beyond the clouds the sky deepens back toward space/night.
+    // The night→dawn→day stretch is intentionally wide (46→80, 34 stories) so the
+    // sunrise reads as a gradual payoff for sustained climbing, not a snap transition.
     let n = max(0, camY / 52)
     switch n {
     case ..<38:
@@ -185,8 +187,8 @@ private func skyPalette(forCamY camY: CGFloat) -> SkyPalette {
             darkness: t,
             dawnAmount: 0
         )
-    case ..<40:
-        // Deepest night, just before dawn.
+    case ..<46:
+        // Deepest night, just before dawn — held for a while so night has a real moment.
         return SkyPalette(
             top:    rgb(SKY_NIGHT[0]),
             mid:    rgb(SKY_NIGHT[1]),
@@ -194,9 +196,9 @@ private func skyPalette(forCamY camY: CGFloat) -> SkyPalette {
             darkness: 1,
             dawnAmount: 0
         )
-    case ..<50:
-        // Dawn breaks gradually from the 40th story.
-        let t = (n - 40) / 10
+    case ..<70:
+        // Dawn breaks gradually from the 46th story onward (24 stories, slow sunrise).
+        let t = (n - 46) / 24
         return SkyPalette(
             top:    lerpRGB(SKY_NIGHT[0], SKY_DAWN[0], t: t),
             mid:    lerpRGB(SKY_NIGHT[1], SKY_DAWN[1], t: t),
@@ -204,9 +206,9 @@ private func skyPalette(forCamY camY: CGFloat) -> SkyPalette {
             darkness: 1 - 0.75 * t,
             dawnAmount: 0.7 * t
         )
-    case ..<60:
-        // Blue daylight spreads — fully day by the 60th story.
-        let t = (n - 50) / 10
+    case ..<80:
+        // Blue daylight spreads — fully day by the 80th story.
+        let t = (n - 70) / 10
         return SkyPalette(
             top:    lerpRGB(SKY_DAWN[0], SKY_DAY[0], t: t),
             mid:    lerpRGB(SKY_DAWN[1], SKY_DAY[1], t: t),
@@ -217,7 +219,7 @@ private func skyPalette(forCamY camY: CGFloat) -> SkyPalette {
     default:
         // Climbing beyond the clouds toward the edge of space: daylight fades,
         // the sky deepens and the stars return (full night again by ~100).
-        let t = min(1, (n - 60) / 40)
+        let t = min(1, (n - 80) / 20)
         return SkyPalette(
             top:    lerpRGB(SKY_DAY[0], SKY_DEEP_NIGHT[0], t: t),
             mid:    lerpRGB(SKY_DAY[1], SKY_DEEP_NIGHT[1], t: t),
@@ -280,7 +282,9 @@ protocol GameViewDelegate: AnyObject {
     func gameViewDidRequestSettings()
     func gameViewDidRequestShare(score: Int, image: UIImage?)
     func gameViewDidRequestMainMenu(score: Int, completion: @escaping () -> Void)
-    func gameViewDidEndGame(score: Int)
+    func gameViewDidEndGame(score: Int, usedContinue: Bool)
+    /// 自己ベストを更新した瞬間に呼ばれる(ゲームオーバーとは独立)。
+    func gameViewDidUpdateBestScore(_ best: Int)
     func gameViewDidRequestContinue(completion: @escaping (Bool) -> Void)
     /// score は「今回の記録」を登録付きで見せたいときに渡す(タイトル画面からは nil)。
     func gameViewDidRequestRanking(score: Int?)
@@ -446,7 +450,13 @@ final class GameView: UIView {
             guard t - overAt > 0.4 else { return }
             if continueBtnRect.contains(p) && !hasUsedContinue && canContinueToday {
                 delegate?.gameViewDidRequestContinue { [weak self] success in
-                    if success { self?.continueGame() }
+                    guard success else { return }
+                    if let self {
+                        self.continueGame()
+                        Analytics.logEvent("reward_granted", parameters: ["context": "continue"])
+                    } else {
+                        Analytics.logEvent("reward_lost", parameters: ["context": "continue", "reason": "screen_changed"])
+                    }
                 }
                 return
             }
@@ -594,6 +604,7 @@ final class GameView: UIView {
                 best = score
                 UserDefaults.standard.set(best, forKey: BEST_SCORE_KEY)
                 Analytics.logEvent("best_score_updated", parameters: ["score": best])
+                delegate?.gameViewDidUpdateBestScore(best)
             }
             lastComment = pickScoreComment(score: score)
             Analytics.logEvent("game_over", parameters: [
@@ -601,12 +612,14 @@ final class GameView: UIView {
                 "best_score": best
             ])
             phase = .over
-            delegate?.gameViewDidEndGame(score: score)
+            delegate?.gameViewDidEndGame(score: score, usedContinue: hasUsedContinue)
             return
         }
 
         var nb: Block
-        if abs(delta) <= PERFECT_TOL {
+        // 序盤(最初の5段)はパーフェクト判定を甘くして、初回離脱を減らす。
+        let perfectTol = stack.count <= 5 ? PERFECT_TOL * 2 : PERFECT_TOL
+        if abs(delta) <= perfectTol {
             combo += 1
             var w = mv.w, d = mv.d
             if combo >= 2 { w = min(BASE, w + 12); d = min(BASE, d + 12) }
@@ -865,7 +878,8 @@ final class GameView: UIView {
             ctx.setFillColor(UIColor(white: 0.06, alpha: 0.28).cgColor)
             ctx.fill(rect)
 
-            let tSize = min(W * 0.2, 108)
+            // 横向きは H が小さいので、W だけでなく H にも上限をかけてタイトルが縦を圧迫しないようにする。
+            let tSize = min(W * 0.2, H * 0.32, 108)
             let titleAttr: [NSAttributedString.Key: Any] = [
                 .font: UIFont.systemFont(ofSize: tSize, weight: .heavy),
                 .foregroundColor: cream,
@@ -959,12 +973,26 @@ final class GameView: UIView {
             let commentText = lastComment.isEmpty ? pickScoreComment(score: score) : lastComment
             let commentH = (commentText as NSString).size(withAttributes: commentAttr).height
             let groupH   = hereH + scoreH + bestH + 18 + commentH
-            let groupY   = (H - groupH) / 2 - H * 0.10
 
-            drawCentered("ここまで",  attrs: hereAttr,    in: W, at: groupY)
-            drawCentered("\(score)",  attrs: scoreAttr,   in: W, at: groupY + hereH)
-            drawCentered(bestText,    attrs: bestAttr,    in: W, at: groupY + hereH + scoreH)
-            drawCentered(commentText, attrs: commentAttr, in: W, at: groupY + hereH + scoreH + bestH + 18)
+            // 横向き(W > H)では、スコアとボタン列を縦に並べると高さが足りずボタンが
+            // 画面からはみ出す/重なるため、スコアを左半分・ボタンを右半分に振り分ける。
+            let isLandscape = W > H
+            if isLandscape {
+                let leftMargin = max(safeAreaInsets.left + 16, 24)
+                let leftColW = W * 0.48 - leftMargin
+                let centerX = leftMargin + leftColW / 2
+                let groupY = (H - groupH) / 2
+                drawCentered("ここまで",  attrs: hereAttr,    in: leftColW, at: groupY, centerX: centerX)
+                drawCentered("\(score)",  attrs: scoreAttr,   in: leftColW, at: groupY + hereH, centerX: centerX)
+                drawCentered(bestText,    attrs: bestAttr,    in: leftColW, at: groupY + hereH + scoreH, centerX: centerX)
+                drawCentered(commentText, attrs: commentAttr, in: leftColW, at: groupY + hereH + scoreH + bestH + 18, centerX: centerX)
+            } else {
+                let groupY = (H - groupH) / 2 - H * 0.10
+                drawCentered("ここまで",  attrs: hereAttr,    in: W, at: groupY)
+                drawCentered("\(score)",  attrs: scoreAttr,   in: W, at: groupY + hereH)
+                drawCentered(bestText,    attrs: bestAttr,    in: W, at: groupY + hereH + scoreH)
+                drawCentered(commentText, attrs: commentAttr, in: W, at: groupY + hereH + scoreH + bestH + 18)
+            }
 
             drawOverButtons(cream: cream, in: rect)
 
@@ -976,7 +1004,8 @@ final class GameView: UIView {
     private func drawSettingsButton(cream: UIColor, in rect: CGRect) {
         let safe = safeAreaInsets
         let size: CGFloat = 30
-        let x = rect.width - size - 18
+        // 横向きではノッチ/ホームインジケータが左右どちらかに寄るため、右の safe area も加味する。
+        let x = rect.width - size - 18 - safe.right
         let y = max(safe.top + 12, 20)
         let iconRect = CGRect(x: x, y: y, width: size, height: size)
 
@@ -995,8 +1024,17 @@ final class GameView: UIView {
         // Lift buttons above the ad banner (~50pt) that sits at the safe-area bottom.
         let bannerInset: CGFloat = 74
         let bottomInset = max(safe.bottom + 16, 32) + bannerInset
-        let bw = min(W - 64, 280)
+        let topInset = max(safe.top + 16, 32)
         let showContinue = !hasUsedContinue && canContinueToday
+
+        // 横向きでは画面の高さが足りず、縦一列のボタンがはみ出す/重なるため
+        // 2 列グリッドで並べる(スコアは左半分に表示済み、こちらは右半分)。
+        guard W <= H else {
+            drawOverButtonsLandscape(cream: cream, W: W, H: H, safe: safe, topInset: topInset, bottomInset: bottomInset, showContinue: showContinue)
+            return
+        }
+
+        let bw = min(W - 64, 280)
         let buttonCount: CGFloat = showContinue ? 6 : 5
         // 「続きから」も表示される 6 個並びの場合だけ少し詰める(以前の最大 5 個・262pt 相当に近づける)。
         let bh: CGFloat = buttonCount >= 6 ? 40 : 46
@@ -1036,6 +1074,70 @@ final class GameView: UIView {
         let menu = CGRect(x: (W - bw) / 2, y: y, width: bw, height: bh)
         drawButton(label: "メインメニュー", rect: menu, cream: cream, filled: false)
         menuBtnRect = menu
+    }
+
+    /// 横向き用のボタン配置。スコア表示に左半分を譲るぶん高さの余裕もないため、
+    /// 縦一列ではなく 2 列グリッドで並べて必要な高さを半分近くまで抑える。
+    /// 「続きから」だけは強調ボタンとして単独の行(列いっぱいの幅)で表示する。
+    private func drawOverButtonsLandscape(
+        cream: UIColor, W: CGFloat, H: CGFloat, safe: UIEdgeInsets,
+        topInset: CGFloat, bottomInset: CGFloat, showContinue: Bool
+    ) {
+        let colX = W * 0.52
+        let colW = W - colX - max(safe.right + 16, 24)
+        let colCenterX = colX + colW / 2
+        let gap: CGFloat = 8
+        let bh: CGFloat = 40
+        let cellW = min((colW - gap) / 2, 220)
+        let fullBW = min(colW, 280)
+
+        let rankLabel = RankingStore.shared.canSubmit(score: score) ? "ランキングに登録" : "ランキングを見る"
+        // 2 列グリッドに並べる残りのボタン(奇数個なので最後の1つは単独行・中央寄せになる)。
+        let gridItems: [(label: String, filled: Bool, assign: (CGRect) -> Void)] = [
+            ("もう一度",     !showContinue, { self.retryBtnRect = $0 }),
+            (rankLabel,      false,         { self.rankingBtnRect = $0 }),
+            ("塔をみる",     false,         { self.viewTowerBtnRect = $0 }),
+            ("シェアする",   false,         { self.shareBtnRect = $0 }),
+            ("メインメニュー", false,       { self.menuBtnRect = $0 })
+        ]
+        let gridRows = Int(ceil(Double(gridItems.count) / 2))
+        let rowCount = (showContinue ? 1 : 0) + gridRows
+        let totalH = CGFloat(rowCount) * bh + CGFloat(max(rowCount - 1, 0)) * gap
+
+        let availTop = topInset
+        let availBottom = H - bottomInset
+        var y = availTop + max(0, (availBottom - availTop - totalH) / 2)
+
+        // 「続きから」は 1 ゲームにつき 1 回・1 日 3 回まで表示
+        if showContinue {
+            let continueRect = CGRect(x: colCenterX - fullBW / 2, y: y, width: fullBW, height: bh)
+            drawButton(label: "続きから（広告を見る）", rect: continueRect, cream: cream, filled: true)
+            continueBtnRect = continueRect
+            y += bh + gap
+        }
+
+        var index = 0
+        while index < gridItems.count {
+            let remaining = gridItems.count - index
+            if remaining == 1 {
+                let item = gridItems[index]
+                let rect = CGRect(x: colCenterX - fullBW / 2, y: y, width: fullBW, height: bh)
+                drawButton(label: item.label, rect: rect, cream: cream, filled: item.filled)
+                item.assign(rect)
+                index += 1
+            } else {
+                let left = gridItems[index]
+                let right = gridItems[index + 1]
+                let leftRect = CGRect(x: colCenterX - gap / 2 - cellW, y: y, width: cellW, height: bh)
+                let rightRect = CGRect(x: colCenterX + gap / 2, y: y, width: cellW, height: bh)
+                drawButton(label: left.label, rect: leftRect, cream: cream, filled: left.filled)
+                left.assign(leftRect)
+                drawButton(label: right.label, rect: rightRect, cream: cream, filled: right.filled)
+                right.assign(rightRect)
+                index += 2
+            }
+            y += bh + gap
+        }
     }
 
     private func drawTowerViewingHUD(cream: UIColor, in rect: CGRect) {
@@ -1239,10 +1341,13 @@ final class GameView: UIView {
         )
     }
 
-    private func drawCentered(_ text: String, attrs: [NSAttributedString.Key: Any], in width: CGFloat, at y: CGFloat) {
+    /// `centerX` を省略すると `[0, width]` の中央に描画する(従来通り)。
+    /// 横向きレイアウトのように部分幅の列内で中央寄せしたい場合は `centerX` を渡す。
+    private func drawCentered(_ text: String, attrs: [NSAttributedString.Key: Any], in width: CGFloat, at y: CGFloat, centerX: CGFloat? = nil) {
         let str = text as NSString
         let sz = str.size(withAttributes: attrs)
-        str.draw(at: CGPoint(x: (width - sz.width) / 2, y: y), withAttributes: attrs)
+        let cx = centerX ?? width / 2
+        str.draw(at: CGPoint(x: cx - sz.width / 2, y: y), withAttributes: attrs)
     }
 
     // MARK: Color Helpers

@@ -1,3 +1,6 @@
 # デバイスID
 **/debug-config.js
 **/GoogleService-Info.plist
+
+# CocoaPods(Podfile.lock から再生成可能)
+Pods/

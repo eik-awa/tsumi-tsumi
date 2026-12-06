@@ -40,6 +40,10 @@ final class RankingOverlay: UIView {
 
     private let pendingScore: Int?
     private var hasSubmitForm: Bool { pendingScore != nil }
+    /// 登録が確定した後は true。フォームを畳んで、二度押しでの余計な登録上限消費を防ぐ。
+    private var didSubmitSuccessfully = false
+    /// レイアウトで実際にフォーム欄を確保するかどうか。
+    private var showsSubmitForm: Bool { hasSubmitForm && !didSubmitSuccessfully }
     private var allEntries: [RankingStore.Entry] = []
     private var currentPeriod: RankingPeriod = .all
 
@@ -83,11 +87,17 @@ final class RankingOverlay: UIView {
         titleLabel.textAlignment = .center
         card.addSubview(titleLabel)
 
+        // タイトルと「とじる」ボタン以外(サブタイトル・期間タブ・登録フォーム・一覧)は
+        // すべて scrollView の中身にする。横向きなど画面が低い場合に固定フレーム同士が
+        // 重なってしまうのを避け、収まらない分はスクロールで見せるようにするため。
+        scrollView.showsVerticalScrollIndicator = false
+        card.addSubview(scrollView)
+
         subtitleLabel.text = "みんなの記録"
         subtitleLabel.textColor = cream.withAlphaComponent(0.6)
         subtitleLabel.font = .systemFont(ofSize: 11, weight: .medium)
         subtitleLabel.textAlignment = .center
-        card.addSubview(subtitleLabel)
+        scrollView.addSubview(subtitleLabel)
 
         periodControl.selectedSegmentIndex = RankingPeriod.all.rawValue
         periodControl.backgroundColor = cream.withAlphaComponent(0.08)
@@ -100,14 +110,14 @@ final class RankingOverlay: UIView {
              .font: UIFont.systemFont(ofSize: 12, weight: .semibold)],
             for: .selected)
         periodControl.addTarget(self, action: #selector(periodChanged), for: .valueChanged)
-        card.addSubview(periodControl)
+        scrollView.addSubview(periodControl)
 
         if hasSubmitForm {
             scoreLabel.text = "今回の記録  \(pendingScore ?? 0) 段"
             scoreLabel.textColor = accent
             scoreLabel.font = .systemFont(ofSize: 15, weight: .medium)
             scoreLabel.textAlignment = .center
-            card.addSubview(scoreLabel)
+            scrollView.addSubview(scoreLabel)
 
             nameField.placeholder = "なまえ"
             nameField.text = RankingStore.shared.myName
@@ -123,7 +133,7 @@ final class RankingOverlay: UIView {
             nameField.leftViewMode = .always
             nameField.returnKeyType = .done
             nameField.delegate = self
-            card.addSubview(nameField)
+            scrollView.addSubview(nameField)
 
             submitButton.setTitle("ランキングに登録", for: .normal)
             submitButton.setTitleColor(UIColor(red: 27/255, green: 34/255, blue: 71/255, alpha: 1), for: .normal)
@@ -131,18 +141,15 @@ final class RankingOverlay: UIView {
             submitButton.backgroundColor = cream.withAlphaComponent(0.92)
             submitButton.layer.cornerRadius = 10
             submitButton.addTarget(self, action: #selector(submitTapped), for: .touchUpInside)
-            card.addSubview(submitButton)
+            scrollView.addSubview(submitButton)
 
             noteLabel.text = defaultNote
             noteLabel.textColor = cream.withAlphaComponent(0.55)
             noteLabel.font = .systemFont(ofSize: 10.5)
             noteLabel.textAlignment = .center
             noteLabel.numberOfLines = 2
-            card.addSubview(noteLabel)
+            scrollView.addSubview(noteLabel)
         }
-
-        scrollView.showsVerticalScrollIndicator = false
-        card.addSubview(scrollView)
 
         listStack.axis = .vertical
         listStack.spacing = 6
@@ -170,18 +177,35 @@ final class RankingOverlay: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let w: CGFloat = min(bounds.width - 40, 340)
-        let formH: CGFloat = hasSubmitForm ? 168 : 0
-        let listH: CGFloat = 240
-        let tabH: CGFloat = 40
-        let h: CGFloat = 88 + tabH + formH + listH + 76
-        card.frame = CGRect(x: (bounds.width - w) / 2, y: max((bounds.height - h) / 2, 24), width: w, height: min(h, bounds.height - 48))
+        let formH: CGFloat = showsSubmitForm ? 168 : 0
+        let idealListH: CGFloat = 240
+        let headerH: CGFloat = 108   // タイトル分の 46 を除いた、サブタイトル+期間タブ+余白
+        let closeAreaH: CGFloat = 76 // 「とじる」ボタン+上下の余白
+        let maxCardH = bounds.height - 48
+
+        // 横向きなど画面が低い場合は一覧の高さを詰める。それでも収まらない分は
+        // scrollView 自体がスクロールするので、ボタンやフォームが重なることはない。
+        let listH = max(min(idealListH, maxCardH - 46 - headerH - formH - closeAreaH), 100)
+        let h: CGFloat = min(46 + headerH + formH + listH + closeAreaH, maxCardH)
+        card.frame = CGRect(x: (bounds.width - w) / 2, y: max((bounds.height - h) / 2, 24), width: w, height: h)
 
         titleLabel.frame = CGRect(x: 0, y: 18, width: w, height: 28)
-        subtitleLabel.frame = CGRect(x: 0, y: 46, width: w, height: 16)
-        periodControl.frame = CGRect(x: 20, y: 68, width: w - 40, height: 32)
 
-        var y: CGFloat = 108
-        if hasSubmitForm {
+        let closeH: CGFloat = 42
+        let closeBottomMargin: CGFloat = 14
+        let closeTopMargin: CGFloat = 14
+        closeButton.frame = CGRect(x: 24, y: card.bounds.height - closeH - closeBottomMargin, width: w - 48, height: closeH)
+
+        let scrollTop: CGFloat = 46
+        let scrollBottom = closeButton.frame.minY - closeTopMargin
+        scrollView.frame = CGRect(x: 0, y: scrollTop, width: w, height: max(scrollBottom - scrollTop, 80))
+
+        // 以下は scrollView 内のローカル座標(0 起点)。
+        subtitleLabel.frame = CGRect(x: 0, y: 0, width: w, height: 16)
+        periodControl.frame = CGRect(x: 20, y: 22, width: w - 40, height: 32)
+
+        var y: CGFloat = 62
+        if showsSubmitForm {
             scoreLabel.frame = CGRect(x: 24, y: y, width: w - 48, height: 20)
             y += 26
             nameField.frame = CGRect(x: 24, y: y, width: w - 48, height: 42)
@@ -192,20 +216,17 @@ final class RankingOverlay: UIView {
             y += 36
         }
 
-        let listBottomReserve: CGFloat = 68
         let listTop = y + 6
-        let listHeight = card.bounds.height - listTop - listBottomReserve
-        scrollView.frame = CGRect(x: 16, y: listTop, width: w - 32, height: max(listHeight, 80))
-        statusLabel.frame = CGRect(x: 0, y: 20, width: scrollView.bounds.width, height: 60)
-        layoutListStack()
-
-        closeButton.frame = CGRect(x: 24, y: card.bounds.height - 56, width: w - 48, height: 42)
+        statusLabel.frame = CGRect(x: 16, y: listTop + 20, width: w - 32, height: 60)
+        layoutListStack(top: listTop)
     }
 
-    private func layoutListStack() {
+    private func layoutListStack(top: CGFloat) {
         let rowH: CGFloat = 34
-        listStack.frame = CGRect(x: 0, y: 0, width: scrollView.bounds.width, height: CGFloat(listStack.arrangedSubviews.count) * (rowH + listStack.spacing))
-        scrollView.contentSize = CGSize(width: scrollView.bounds.width, height: max(listStack.frame.height, scrollView.bounds.height))
+        let listStackW = scrollView.bounds.width - 32
+        listStack.frame = CGRect(x: 16, y: top, width: listStackW, height: CGFloat(listStack.arrangedSubviews.count) * (rowH + listStack.spacing))
+        let contentH = top + max(listStack.frame.height, listStack.arrangedSubviews.isEmpty ? 80 : 0)
+        scrollView.contentSize = CGSize(width: scrollView.bounds.width, height: max(contentH, scrollView.bounds.height))
     }
 
     // MARK: - Filtering
@@ -338,6 +359,11 @@ final class RankingOverlay: UIView {
             nameField.becomeFirstResponder()
             return
         }
+        if RankingStore.shared.looksInappropriate(name) {
+            showNote("その名前は登録できません。他の名前をお試しください。", isError: true)
+            nameField.becomeFirstResponder()
+            return
+        }
         if !RankingStore.shared.canSubmitToday() {
             showNote("本日の登録上限（10回）に達しました。また明日どうぞ。", isError: true)
             return
@@ -353,13 +379,27 @@ final class RankingOverlay: UIView {
             self.submitButton.setTitle("ランキングに登録", for: .normal)
             switch result {
             case .success(let entries):
+                // 登録確定。フォームを畳んで一覧だけの表示に切り替える
+                // (成功後もフォームが出たままだと、連打で毎回1日の上限を消費してしまうため)。
+                self.didSubmitSuccessfully = true
+                self.scoreLabel.isHidden = true
+                self.nameField.isHidden = true
+                self.submitButton.isHidden = true
+                self.noteLabel.isHidden = true
+                self.setNeedsLayout()
                 self.render(entries: entries)
             case .failure(.emptyName):
                 self.nameField.becomeFirstResponder()
             case .failure(.containsPII):
                 self.showNote("電話番号やメールアドレスなど、個人情報になる文字列は登録できません。", isError: true)
+            case .failure(.containsInappropriateContent):
+                self.showNote("その名前は登録できません。他の名前をお試しください。", isError: true)
             case .failure(.dailyLimitReached):
                 self.showNote("本日の登録上限（10回）に達しました。また明日どうぞ。", isError: true)
+            case .failure(.writeFailed):
+                self.showNote("通信状態が不安定なようです。少し待ってからもう一度お試しください。", isError: true)
+            case .failure(.nameHasHigherOrEqualScore):
+                self.showNote("「\(name)」には、これより高いか同じ記録が既に登録されています。別の名前でお試しください。", isError: true)
             }
         }
     }
