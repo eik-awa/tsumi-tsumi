@@ -450,7 +450,13 @@ final class GameView: UIView {
             guard t - overAt > 0.4 else { return }
             if continueBtnRect.contains(p) && !hasUsedContinue && canContinueToday {
                 delegate?.gameViewDidRequestContinue { [weak self] success in
-                    if success { self?.continueGame() }
+                    guard success else { return }
+                    if let self {
+                        self.continueGame()
+                        Analytics.logEvent("reward_granted", parameters: ["context": "continue"])
+                    } else {
+                        Analytics.logEvent("reward_lost", parameters: ["context": "continue", "reason": "screen_changed"])
+                    }
                 }
                 return
             }

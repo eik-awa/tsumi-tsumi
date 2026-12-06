@@ -1,6 +1,7 @@
 import UIKit
 import AppTrackingTransparency
 import IronSource
+import FirebaseAnalytics
 
 final class AdsManager: NSObject {
 
@@ -27,6 +28,12 @@ final class AdsManager: NSObject {
 
     private var rewardedAd: LPMRewardedAd?
     private var rewardedOnResult: ((Bool) -> Void)?
+    /// 表示中の広告の強参照と、今回の視聴で didRewardAd が届いたか。
+    /// didRewardAd は didCloseAd より後に届くことがある(LevelPlay の公式ドキュメントに明記)。
+    /// 以前は閉じた瞬間に失敗(false)で確定し、さらに次の広告で差し替えて表示中の広告を手放して
+    /// いたため、最後まで見たのにコンティニューできないことがありえた。
+    private var showingRewardedAd: LPMRewardedAd?
+    private var rewardGranted = false
     private var rewardedPending: ((Bool) -> Void)?
     /// ロード開始時刻。`didLoadAd` / `didFailToLoadAd` で nil に戻す。
     /// 45秒経過してもどちらのコールバックも返らない場合(広告ブロックによるパケット破棄など)は
@@ -243,6 +250,7 @@ final class AdsManager: NSObject {
         if let ad = rewardedAd, ad.isAdReady() {
             rewardedOnResult = completion
             rewardedPendingRequestID = nil
+            beginShowingRewarded(ad)
             ad.showAd(viewController: viewController, placementName: nil)
             return
         }
@@ -266,6 +274,11 @@ final class AdsManager: NSObject {
         guard let cb = rewardedOnResult else { return }
         rewardedOnResult = nil
         cb(success)
+    }
+
+    private func beginShowingRewarded(_ ad: LPMRewardedAd) {
+        showingRewardedAd = ad
+        rewardGranted = false
     }
 
     // MARK: - Interstitial
@@ -349,6 +362,7 @@ extension AdsManager: LPMRewardedAdDelegate {
             rewardedPending = nil
             rewardedPendingRequestID = nil
             rewardedOnResult = cb
+            beginShowingRewarded(ad)
             ad.showAd(viewController: vc, placementName: nil)
         }
     }
@@ -368,17 +382,31 @@ extension AdsManager: LPMRewardedAdDelegate {
     func didClickAd(with adInfo: LPMAdInfo) {}
 
     func didRewardAd(with adInfo: LPMAdInfo, reward: LPMReward) {
+        // 広告SDKが視聴完了を返した回数。ゲーム側の reward_granted と突き合わせ、
+        // 見たのにコンティニューできていないことをレポートで検知する。
+        Analytics.logEvent("reward_ad_completed", parameters: ["context": "continue"])
+        rewardGranted = true
+        if rewardedOnResult == nil {
+            Analytics.logEvent("reward_lost", parameters: ["context": "continue", "reason": "not_pending"])
+        }
         finishRewarded(true)
     }
 
     func didFailToDisplayAd(with adInfo: LPMAdInfo, error: Error) {
         print("[AdsManager] rewarded display failed: \(error)")
+        showingRewardedAd = nil
         finishRewarded(false)
     }
 
     func didCloseAd(with adInfo: LPMAdInfo) {
-        finishRewarded(false)
+        // 視聴完了の通知が閉じた後に届くことがあるので、すぐには失敗で確定させず少し待つ。
+        // 表示中の広告への参照も、その間は手放さない。
         preloadRewarded()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            if !self.rewardGranted { self.finishRewarded(false) }
+            self.showingRewardedAd = nil
+        }
     }
 }
 
