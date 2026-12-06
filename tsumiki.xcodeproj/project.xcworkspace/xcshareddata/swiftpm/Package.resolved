@@ -1,5 +1,5 @@
 {
-  "originHash" : "7c5c5267086e767d229ca7c421fb5340b74668876f18cd51192b0acab06f116d",
+  "originHash" : "5e9b527b190a8c666ea8c5934119daf540c5837efa0377973461a2242c1120d9",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -110,6 +110,15 @@
       }
     },
     {
+      "identity" : "levelplay-unityads-adapter-swift-package",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ironsource-mobile/LevelPlay-UnityAds-Adapter-Swift-Package",
+      "state" : {
+        "revision" : "bf19c282ceec630d9b94f2a1fb0bfeaf322d7732",
+        "version" : "5.11.0"
+      }
+    },
+    {
       "identity" : "nanopb",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/firebase/nanopb.git",
@@ -134,6 +143,15 @@
       "state" : {
         "revision" : "7b67cefa586b09e95df54413b48e907c6649e4ca",
         "version" : "9.9.0"
+      }
+    },
+    {
+      "identity" : "unity-ads-swift-package",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Unity-Technologies/Unity-Ads-Swift-Package",
+      "state" : {
+        "revision" : "589ebfb7a28cc9171856ced7a9429d9770ec31a5",
+        "version" : "4.20.0"
       }
     }
   ],

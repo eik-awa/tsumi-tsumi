@@ -3,12 +3,14 @@ import StoreKit
 import UIKit
 
 private let GAME_COUNT_KEY = "tsumiki.gameCount"
+private let BEST_UPDATE_COUNT_KEY = "tsumiki.bestUpdateCount"
 
 class GameViewController: UIViewController {
 
     private var gameView: GameView!
     private var bannerContainer: UIView!
     private var bannerView: UIView?
+    private var hasOfferedTrackingPrimer = false
 
     override func loadView() {
         gameView = GameView()
@@ -38,6 +40,7 @@ class GameViewController: UIViewController {
     }
 
     /// デバッグ端末では、本番の広告リクエストを送らずプレースホルダーを表示する。
+    /// ATT が未決定な初回セッションでは、初回プレイを終えるまでバナー(＝SDK初期化)を待つ。
     private func installBannerIfNeeded() {
         guard bannerView == nil else { return }
 
@@ -55,6 +58,8 @@ class GameViewController: UIViewController {
             bannerView = placeholder
             return
         }
+
+        guard !AdsManager.shared.shouldDeferAdsUntilFirstPlayEnds else { return }
 
         AdsManager.shared.start { [weak self] in
             guard let self, self.bannerView == nil else { return }
@@ -132,15 +137,56 @@ extension GameViewController: GameViewDelegate {
         view.addSubview(overlay)
     }
 
-    func gameViewDidEndGame(score: Int) {
+    func gameViewDidEndGame(score: Int, usedContinue: Bool) {
         let count = UserDefaults.standard.integer(forKey: GAME_COUNT_KEY) + 1
         UserDefaults.standard.set(count, forKey: GAME_COUNT_KEY)
-        // 3・10・30 回目にレビューを促す（Apple が年 3 回まで自動制限）
+
+        // ATT が未決定なら、初回プレイを終えたこのタイミングで許諾フローを始める
+        // (起動直後ではなく、システムダイアログの前に簡単な説明を挟む)。
+        offerTrackingPrimerIfNeeded()
+
+        // リワード広告を見た直後(続きから使用)のゲーム終了ではインステを出さない。
+        if !usedContinue, AdsManager.shared.shouldShowInterstitial(playCount: count) {
+            AdsManager.shared.showInterstitialIfReady(from: self)
+        }
+    }
+
+    /// ゲームオーバーとは独立して、自己ベストを更新した瞬間に呼ばれる。
+    /// 「負けた直後」より星がつきやすいタイミングでレビューを促す。
+    func gameViewDidUpdateBestScore(_ best: Int) {
+        let count = UserDefaults.standard.integer(forKey: BEST_UPDATE_COUNT_KEY) + 1
+        UserDefaults.standard.set(count, forKey: BEST_UPDATE_COUNT_KEY)
+        // 3・10・30 回目の自己ベスト更新でレビューを促す（Apple が年 3 回まで自動制限）
         guard [3, 10, 30].contains(count) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let scene = self?.view.window?.windowScene else { return }
             SKStoreReviewController.requestReview(in: scene)
         }
+    }
+
+    /// 初回プレイを終えたこのタイミングで、ATT許諾 → 広告SDK初期化、の順に進める。
+    /// GDPR/CCPA同意(InMobi Choice)は起動時に AppDelegate 側で毎回確認済みなので、
+    /// ここでは ATT の順序(起動直後ではなく初回プレイ後)だけを担当する。
+    private func offerTrackingPrimerIfNeeded() {
+        guard AdsManager.shared.shouldDeferAdsUntilFirstPlayEnds, !hasOfferedTrackingPrimer else { return }
+        hasOfferedTrackingPrimer = true
+        presentTrackingPrimerAlert()
+    }
+
+    /// システムのATTダイアログの前に、簡単な説明を挟む(許諾率を上げるための「プリパーミッション」)。
+    /// 「今はしない」を選んだ場合はこのセッション中は再度出さず、広告は次回起動以降にお預けにする。
+    private func presentTrackingPrimerAlert() {
+        let alert = UIAlertController(
+            title: "広告を最適化しますか？",
+            message: "トラッキングを許可すると、広告が最適化されて、このゲームを無料で続けられます。",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "許可する", style: .default) { [weak self] _ in
+            AdsManager.shared.requestTrackingThenStart {
+                DispatchQueue.main.async { self?.installBannerIfNeeded() }
+            }
+        })
+        alert.addAction(UIAlertAction(title: "今はしない", style: .cancel))
+        present(alert, animated: true)
     }
 }
 

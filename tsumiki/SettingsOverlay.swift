@@ -14,6 +14,11 @@ final class SettingsOverlay: UIView {
     private let seValueLabel = UILabel()
     private let seSlider = UISlider()
 
+    private let privacyButton = UIButton(type: .system)
+    /// IPが米国、または地域判定がまだ済んでいない(不明)場合のみ true。
+    /// この端末が対象になる場合だけ「同意設定を管理」の項目を出す。
+    private let showsPrivacyRow = ConsentManager.shared.shouldShowUSPrivacyOption
+
     private let closeButton = UIButton(type: .system)
 
     var onClose: (() -> Void)?
@@ -63,6 +68,17 @@ final class SettingsOverlay: UIView {
                      action: #selector(seChanged),
                      cream: cream, accent: accent)
 
+        if showsPrivacyRow {
+            privacyButton.setTitle("同意設定を管理", for: .normal)
+            privacyButton.setTitleColor(cream, for: .normal)
+            privacyButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+            privacyButton.layer.cornerRadius = 10
+            privacyButton.layer.borderWidth = 1
+            privacyButton.layer.borderColor = cream.withAlphaComponent(0.4).cgColor
+            privacyButton.addTarget(self, action: #selector(privacyTapped), for: .touchUpInside)
+            card.addSubview(privacyButton)
+        }
+
         closeButton.setTitle("閉じる", for: .normal)
         closeButton.setTitleColor(cream, for: .normal)
         closeButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
@@ -102,7 +118,8 @@ final class SettingsOverlay: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let w: CGFloat = min(bounds.width - 48, 320)
-        let h: CGFloat = 296
+        let privacyRowH: CGFloat = showsPrivacyRow ? 56 : 0
+        let h: CGFloat = 296 + privacyRowH
         card.frame = CGRect(x: (bounds.width - w) / 2, y: (bounds.height - h) / 2, width: w, height: h)
         titleLabel.frame = CGRect(x: 0, y: 20, width: w, height: 30)
 
@@ -113,6 +130,10 @@ final class SettingsOverlay: UIView {
         seLabel.frame       = CGRect(x: 24, y: 144, width: 160, height: 20)
         seValueLabel.frame  = CGRect(x: w - 24 - 60, y: 144, width: 60, height: 20)
         seSlider.frame      = CGRect(x: 24, y: 170, width: w - 48, height: 30)
+
+        if showsPrivacyRow {
+            privacyButton.frame = CGRect(x: 24, y: 212, width: w - 48, height: 40)
+        }
 
         closeButton.frame   = CGRect(x: 24, y: h - 60, width: w - 48, height: 44)
     }
@@ -130,6 +151,7 @@ final class SettingsOverlay: UIView {
 
     @objc private func closeTapped() { onClose?() }
     @objc private func dimTapped() { onClose?() }
+    @objc private func privacyTapped() { ConsentManager.shared.reopenConsentUI() }
 
     private func updateBgmValue() {
         bgmValueLabel.text = "\(Int(bgmSlider.value * 100))"

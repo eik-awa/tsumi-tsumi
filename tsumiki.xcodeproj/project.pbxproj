@@ -7,12 +7,17 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		169A88A5A8A24A873026A6B5 /* UnityAdsAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 6BC3B841263FDF9530EFE643 /* UnityAdsAdapter */; };
+		98771FC2BFB2B119E70315C8 /* Pods_tsumiki.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 85AA07E2D914F69193C35551 /* Pods_tsumiki.framework */; };
 		C2C2C75C30332123006CAA84 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = C2C2C75B30332123006CAA84 /* FirebaseAnalytics */; };
 		C2CD93D02FDC1E4800930CCD /* UnityMediationSDK in Frameworks */ = {isa = PBXBuildFile; productRef = C2CD93D22FDC1E4800930CCD /* UnityMediationSDK */; };
 		C2E1F3A130332123006CAA84 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = C2E1F3A030332123006CAA84 /* FirebaseFirestore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		85AA07E2D914F69193C35551 /* Pods_tsumiki.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_tsumiki.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		883AB46541BB0678BFE34C95 /* Pods-tsumiki.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-tsumiki.release.xcconfig"; path = "Target Support Files/Pods-tsumiki/Pods-tsumiki.release.xcconfig"; sourceTree = "<group>"; };
+		B8BE861A6F176964D21C9FD5 /* Pods-tsumiki.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-tsumiki.debug.xcconfig"; path = "Target Support Files/Pods-tsumiki/Pods-tsumiki.debug.xcconfig"; sourceTree = "<group>"; };
 		C2CD936D2FDC0F0600930CCD /* tsumiki.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tsumiki.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -45,15 +50,27 @@
 				C2C2C75C30332123006CAA84 /* FirebaseAnalytics in Frameworks */,
 				C2CD93D02FDC1E4800930CCD /* UnityMediationSDK in Frameworks */,
 				C2E1F3A130332123006CAA84 /* FirebaseFirestore in Frameworks */,
+				169A88A5A8A24A873026A6B5 /* UnityAdsAdapter in Frameworks */,
+				98771FC2BFB2B119E70315C8 /* Pods_tsumiki.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		3F8EED1D96FC014620A62BE2 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				B8BE861A6F176964D21C9FD5 /* Pods-tsumiki.debug.xcconfig */,
+				883AB46541BB0678BFE34C95 /* Pods-tsumiki.release.xcconfig */,
+			);
+			path = Pods;
+			sourceTree = "<group>";
+		};
 		C2C2C75A30332123006CAA84 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				85AA07E2D914F69193C35551 /* Pods_tsumiki.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -64,6 +81,7 @@
 				C2CD936F2FDC0F0600930CCD /* tsumiki */,
 				C2C2C75A30332123006CAA84 /* Frameworks */,
 				C2CD936E2FDC0F0600930CCD /* Products */,
+				3F8EED1D96FC014620A62BE2 /* Pods */,
 			);
 			sourceTree = "<group>";
 		};
@@ -82,9 +100,11 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = C2CD93832FDC0F0700930CCD /* Build configuration list for PBXNativeTarget "tsumiki" */;
 			buildPhases = (
+				67462AA8B06D2447BC0A118A /* [CP] Check Pods Manifest.lock */,
 				C2CD93692FDC0F0600930CCD /* Sources */,
 				C2CD936A2FDC0F0600930CCD /* Frameworks */,
 				C2CD936B2FDC0F0600930CCD /* Resources */,
+				1A73D929F3F28E6D759271F2 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -98,6 +118,7 @@
 				C2CD93D22FDC1E4800930CCD /* UnityMediationSDK */,
 				C2C2C75B30332123006CAA84 /* FirebaseAnalytics */,
 				C2E1F3A030332123006CAA84 /* FirebaseFirestore */,
+				6BC3B841263FDF9530EFE643 /* UnityAdsAdapter */,
 			);
 			productName = tsumiki;
 			productReference = C2CD936D2FDC0F0600930CCD /* tsumiki.app */;
@@ -130,6 +151,7 @@
 			packageReferences = (
 				C2CD93D12FDC1E4800930CCD /* XCRemoteSwiftPackageReference "LevelPlay-Swift-Package" */,
 				C2C2C759303320A1006CAA84 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				FC89444452CF959DE5973929 /* XCRemoteSwiftPackageReference "LevelPlay-UnityAds-Adapter-Swift-Package" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C2CD936E2FDC0F0600930CCD /* Products */;
@@ -151,6 +173,52 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		1A73D929F3F28E6D759271F2 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-tsumiki/Pods-tsumiki-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			inputPaths = (
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-tsumiki/Pods-tsumiki-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-tsumiki/Pods-tsumiki-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		67462AA8B06D2447BC0A118A /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-tsumiki-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		C2CD93692FDC0F0600930CCD /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -164,17 +232,19 @@
 /* Begin XCBuildConfiguration section */
 		C2CD93842FDC0F0700930CCD /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B8BE861A6F176964D21C9FD5 /* Pods-tsumiki.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = 7PU4G736RJ;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = tsumiki/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "積み積み";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.puzzle-games";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "積み積みの結果画像を写真に保存します。";
 				INFOPLIST_KEY_NSUserTrackingUsageDescription = "広告をあなたに合わせて表示するために、許可をお願いします。";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -187,8 +257,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.9;
-				OTHER_LDFLAGS = "-ObjC";
+				MARKETING_VERSION = 1.12;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "eik-awa.tsumi-tsumi";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -203,17 +276,19 @@
 		};
 		C2CD93852FDC0F0700930CCD /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 883AB46541BB0678BFE34C95 /* Pods-tsumiki.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = 7PU4G736RJ;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = tsumiki/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "積み積み";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.puzzle-games";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "積み積みの結果画像を写真に保存します。";
 				INFOPLIST_KEY_NSUserTrackingUsageDescription = "広告をあなたに合わせて表示するために、許可をお願いします。";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -226,8 +301,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.9;
-				OTHER_LDFLAGS = "-ObjC";
+				MARKETING_VERSION = 1.12;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "eik-awa.tsumi-tsumi";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -401,9 +479,22 @@
 				minimumVersion = 9.5.0;
 			};
 		};
+		FC89444452CF959DE5973929 /* XCRemoteSwiftPackageReference "LevelPlay-UnityAds-Adapter-Swift-Package" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ironsource-mobile/LevelPlay-UnityAds-Adapter-Swift-Package";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.11.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		6BC3B841263FDF9530EFE643 /* UnityAdsAdapter */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FC89444452CF959DE5973929 /* XCRemoteSwiftPackageReference "LevelPlay-UnityAds-Adapter-Swift-Package" */;
+			productName = UnityAdsAdapter;
+		};
 		C2C2C75B30332123006CAA84 /* FirebaseAnalytics */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = C2C2C759303320A1006CAA84 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
