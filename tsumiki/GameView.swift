@@ -275,6 +275,8 @@ private let BEST_SCORE_KEY        = "tsumiki.bestScore"
 private let CONTINUE_DATE_KEY     = "tsumiki.continueDate"
 private let CONTINUE_COUNT_KEY    = "tsumiki.continueCount"
 private let CONTINUE_DAILY_LIMIT  = 3
+/// 一言を添えた「続きから」ボタンの高さ
+private let CONTINUE_BTN_TALL_H: CGFloat = 54
 
 // MARK: - Delegate
 
@@ -539,6 +541,30 @@ final class GameView: UIView {
         guard let stored = ud.object(forKey: CONTINUE_DATE_KEY) as? Date,
               Calendar.current.isDateInToday(stored) else { return true }
         return ud.integer(forKey: CONTINUE_COUNT_KEY) < CONTINUE_DAILY_LIMIT
+    }
+
+    /// 「続きから」のボタンに添える一言。続けると何が得られるかを、押す前に伝える。
+    /// - isNarrowed: いちばん上のブロックが最初の幅より細くなっているか(続けると最初の幅に戻る)。
+    /// 伝えることが無いとき(1 段も積めず、幅も減っていない)は nil。
+    static func continueNote(score: Int, best: Int, isNarrowed: Bool) -> String? {
+        var parts: [String] = []
+        if isNarrowed { parts.append("幅が元にもどる") }
+        if score > 0 {
+            let toNewBest = best - score + 1
+            if score >= best {
+                parts.append("自己ベストをのばす")
+            } else if toNewBest <= 10 {
+                parts.append("あと\(toNewBest)段で自己ベスト更新")
+            } else {
+                parts.append("\(score)段から再開")
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "・")
+    }
+
+    private var currentContinueNote: String? {
+        guard let top = stack.last else { return nil }
+        return Self.continueNote(score: score, best: best, isNarrowed: min(top.w, top.d) < BASE - 0.5)
     }
 
     /// 広告視聴後に現在のスタックから再開する。
@@ -987,7 +1013,8 @@ final class GameView: UIView {
                 drawCentered(bestText,    attrs: bestAttr,    in: leftColW, at: groupY + hereH + scoreH, centerX: centerX)
                 drawCentered(commentText, attrs: commentAttr, in: leftColW, at: groupY + hereH + scoreH + bestH + 18, centerX: centerX)
             } else {
-                let groupY = (H - groupH) / 2 - H * 0.10
+                // 小さい画面では、ボタン列に重ならないところまでスコアを上げる。
+                let groupY = min((H - groupH) / 2 - H * 0.10, overButtonsTop(in: rect) - 12 - groupH)
                 drawCentered("ここまで",  attrs: hereAttr,    in: W, at: groupY)
                 drawCentered("\(score)",  attrs: scoreAttr,   in: W, at: groupY + hereH)
                 drawCentered(bestText,    attrs: bestAttr,    in: W, at: groupY + hereH + scoreH)
@@ -1018,14 +1045,43 @@ final class GameView: UIView {
         settingsBtnRect = iconRect.insetBy(dx: -14, dy: -14)
     }
 
+    /// 縦向きのゲームオーバー画面の、ボタン列の寸法。スコアの位置決めと描画の両方で使う。
+    private struct OverButtonMetrics {
+        let showContinue: Bool
+        let bh: CGFloat
+        let gap: CGFloat
+        /// 「続きから」は、一言を添えるときだけ 2 行ぶんの高さにする。
+        let continueH: CGFloat
+        let totalH: CGFloat
+        let bottomInset: CGFloat
+    }
+
+    private func overButtonMetrics() -> OverButtonMetrics {
+        // Lift buttons above the ad banner (~50pt) that sits at the safe-area bottom.
+        let bannerInset: CGFloat = 74
+        let bottomInset = max(safeAreaInsets.bottom + 16, 32) + bannerInset
+        let showContinue = !hasUsedContinue && canContinueToday
+        // 「続きから」も表示される 6 個並びの場合だけ少し詰める(以前の最大 5 個・262pt 相当に近づける)。
+        let bh: CGFloat = showContinue ? 40 : 46
+        let gap: CGFloat = showContinue ? 6 : 8
+        let continueH: CGFloat = showContinue ? (currentContinueNote == nil ? bh : CONTINUE_BTN_TALL_H) : 0
+        let totalH = bh * 5 + gap * 4 + (showContinue ? continueH + gap : 0)
+        return OverButtonMetrics(showContinue: showContinue, bh: bh, gap: gap, continueH: continueH,
+                                 totalH: totalH, bottomInset: bottomInset)
+    }
+
+    private func overButtonsTop(in rect: CGRect) -> CGFloat {
+        let m = overButtonMetrics()
+        return rect.height - m.bottomInset - m.totalH
+    }
+
     private func drawOverButtons(cream: UIColor, in rect: CGRect) {
         let W = rect.width, H = rect.height
         let safe = safeAreaInsets
-        // Lift buttons above the ad banner (~50pt) that sits at the safe-area bottom.
-        let bannerInset: CGFloat = 74
-        let bottomInset = max(safe.bottom + 16, 32) + bannerInset
+        let m = overButtonMetrics()
+        let bottomInset = m.bottomInset
         let topInset = max(safe.top + 16, 32)
-        let showContinue = !hasUsedContinue && canContinueToday
+        let showContinue = m.showContinue
 
         // 横向きでは画面の高さが足りず、縦一列のボタンがはみ出す/重なるため
         // 2 列グリッドで並べる(スコアは左半分に表示済み、こちらは右半分)。
@@ -1035,19 +1091,15 @@ final class GameView: UIView {
         }
 
         let bw = min(W - 64, 280)
-        let buttonCount: CGFloat = showContinue ? 6 : 5
-        // 「続きから」も表示される 6 個並びの場合だけ少し詰める(以前の最大 5 個・262pt 相当に近づける)。
-        let bh: CGFloat = buttonCount >= 6 ? 40 : 46
-        let gap: CGFloat = buttonCount >= 6 ? 6 : 8
-        let totalH = bh * buttonCount + gap * (buttonCount - 1)
-        var y = H - bottomInset - totalH
+        let bh = m.bh, gap = m.gap
+        var y = H - bottomInset - m.totalH
 
         // 「続きから」は 1 ゲームにつき 1 回・1 日 3 回まで表示
         if showContinue {
-            let continueRect = CGRect(x: (W - bw) / 2, y: y, width: bw, height: bh)
-            drawButton(label: "続きから（広告を見る）", rect: continueRect, cream: cream, filled: true)
+            let continueRect = CGRect(x: (W - bw) / 2, y: y, width: bw, height: m.continueH)
+            drawButton(label: "続きから（広告を見る）", note: currentContinueNote, rect: continueRect, cream: cream, filled: true)
             continueBtnRect = continueRect
-            y += bh + gap
+            y += m.continueH + gap
         }
 
         let retry = CGRect(x: (W - bw) / 2, y: y, width: bw, height: bh)
@@ -1101,8 +1153,9 @@ final class GameView: UIView {
             ("メインメニュー", false,       { self.menuBtnRect = $0 })
         ]
         let gridRows = Int(ceil(Double(gridItems.count) / 2))
-        let rowCount = (showContinue ? 1 : 0) + gridRows
-        let totalH = CGFloat(rowCount) * bh + CGFloat(max(rowCount - 1, 0)) * gap
+        let note = currentContinueNote
+        let continueH = note == nil ? bh : CONTINUE_BTN_TALL_H
+        let totalH = CGFloat(gridRows) * bh + CGFloat(max(gridRows - 1, 0)) * gap + (showContinue ? continueH + gap : 0)
 
         let availTop = topInset
         let availBottom = H - bottomInset
@@ -1110,10 +1163,10 @@ final class GameView: UIView {
 
         // 「続きから」は 1 ゲームにつき 1 回・1 日 3 回まで表示
         if showContinue {
-            let continueRect = CGRect(x: colCenterX - fullBW / 2, y: y, width: fullBW, height: bh)
-            drawButton(label: "続きから（広告を見る）", rect: continueRect, cream: cream, filled: true)
+            let continueRect = CGRect(x: colCenterX - fullBW / 2, y: y, width: fullBW, height: continueH)
+            drawButton(label: "続きから（広告を見る）", note: note, rect: continueRect, cream: cream, filled: true)
             continueBtnRect = continueRect
-            y += bh + gap
+            y += continueH + gap
         }
 
         var index = 0
@@ -1315,7 +1368,8 @@ final class GameView: UIView {
         )
     }
 
-    private func drawButton(label: String, rect: CGRect, cream: UIColor, filled: Bool) {
+    /// `note` を渡すと、ラベルの下に小さな文字で添える(2 行ぶんの高さの rect を渡すこと)。
+    private func drawButton(label: String, note: String? = nil, rect: CGRect, cream: UIColor, filled: Bool) {
         guard let ctx = UIGraphicsGetCurrentContext() else { return }
         let path = UIBezierPath(roundedRect: rect, cornerRadius: 12)
         if filled {
@@ -1335,10 +1389,21 @@ final class GameView: UIView {
             .kern: 4.0
         ]
         let sz = (label as NSString).size(withAttributes: attrs)
-        (label as NSString).draw(
-            at: CGPoint(x: rect.midX - sz.width / 2, y: rect.midY - sz.height / 2),
-            withAttributes: attrs
-        )
+        guard let note else {
+            (label as NSString).draw(
+                at: CGPoint(x: rect.midX - sz.width / 2, y: rect.midY - sz.height / 2),
+                withAttributes: attrs
+            )
+            return
+        }
+        let noteAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 12, weight: .semibold),
+            .foregroundColor: textColor.withAlphaComponent(0.82)
+        ]
+        let noteSz = (note as NSString).size(withAttributes: noteAttrs)
+        let top = rect.midY - (sz.height + 2 + noteSz.height) / 2
+        (label as NSString).draw(at: CGPoint(x: rect.midX - sz.width / 2, y: top), withAttributes: attrs)
+        (note as NSString).draw(at: CGPoint(x: rect.midX - noteSz.width / 2, y: top + sz.height + 2), withAttributes: noteAttrs)
     }
 
     /// `centerX` を省略すると `[0, width]` の中央に描画する(従来通り)。
