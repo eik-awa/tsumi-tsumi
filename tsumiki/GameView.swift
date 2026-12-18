@@ -451,6 +451,7 @@ final class GameView: UIView {
         case .over:
             guard t - overAt > 0.4 else { return }
             if continueBtnRect.contains(p) && !hasUsedContinue && canContinueToday {
+                Analytics.logEvent("continue_tapped", parameters: ["score": score])
                 delegate?.gameViewDidRequestContinue { [weak self] success in
                     guard success else { return }
                     if let self {
@@ -533,6 +534,13 @@ final class GameView: UIView {
         lastComment = ""
         hasUsedContinue = false
         spawnMoving()
+    }
+
+    /// ゲームオーバーの点数の帯のイベント名。0〜9 点は game_over_s0、10〜19 点は game_over_s10、
+    /// 100 点以上は game_over_s100plus。
+    static func gameOverBandEventName(score: Int) -> String {
+        if score >= 100 { return "game_over_s100plus" }
+        return "game_over_s\(max(0, score) / 10 * 10)"
     }
 
     /// 今日まだ続きから機能を使える回数が残っているか判定する。
@@ -637,6 +645,12 @@ final class GameView: UIView {
                 "score": score,
                 "best_score": best
             ])
+            // 週ごとの集計はイベント名で数えるため、点数の帯(10点ごと)を名前に入れて別に送る。
+            Analytics.logEvent(Self.gameOverBandEventName(score: score), parameters: nil)
+            // 「続きから」のボタンを出すとき(drawOverButtons の showContinue と同じ条件)に 1 回だけ送る。
+            if !hasUsedContinue && canContinueToday {
+                Analytics.logEvent("continue_offered", parameters: ["score": score])
+            }
             phase = .over
             delegate?.gameViewDidEndGame(score: score, usedContinue: hasUsedContinue)
             return
