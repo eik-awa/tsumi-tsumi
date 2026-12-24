@@ -11,6 +11,8 @@ class GameViewController: UIViewController {
     private var bannerContainer: UIView!
     private var bannerView: UIView?
     private var hasOfferedTrackingPrimer = false
+    /// 直前のゲームオーバーが全画面広告を出す回だったか。画面を離れるときに出して下ろす。
+    private var interstitialDue = false
 
     override func loadView() {
         gameView = GameView()
@@ -145,10 +147,18 @@ extension GameViewController: GameViewDelegate {
         // (起動直後ではなく、システムダイアログの前に簡単な説明を挟む)。
         offerTrackingPrimerIfNeeded()
 
-        // リワード広告を見た直後(続きから使用)のゲーム終了ではインステを出さない。
-        if !usedContinue, AdsManager.shared.shouldShowInterstitial(playCount: count) {
-            AdsManager.shared.showInterstitialIfReady(from: self)
-        }
+        // 全画面広告は、ここ(ゲームオーバーの瞬間)では出さない。出す回かどうかだけ決めておき、
+        // 「もう一度」「メニュー」でこの画面を離れるときに出す(gameViewWillLeaveGameOver)。
+        // ゲームオーバーの直後は「続きから(広告を見る)」を選ぶかどうか考えている時間なので、割り込まない。
+        // 「続きから」を選んだ場合は、続けたあとのゲームオーバーでここが usedContinue = true で
+        // 呼ばれ直し、出さないに上書きされる(リワード広告を見た直後のゲームではインステを出さない)。
+        interstitialDue = !usedContinue && AdsManager.shared.shouldShowInterstitial(playCount: count)
+    }
+
+    func gameViewWillLeaveGameOver() {
+        guard interstitialDue else { return }
+        interstitialDue = false
+        AdsManager.shared.showInterstitialIfReady(from: self)
     }
 
     /// ゲームオーバーとは独立して、自己ベストを更新した瞬間に呼ばれる。

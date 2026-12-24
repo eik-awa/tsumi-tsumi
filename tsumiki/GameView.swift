@@ -284,6 +284,9 @@ protocol GameViewDelegate: AnyObject {
     func gameViewDidRequestSettings()
     func gameViewDidRequestShare(score: Int, image: UIImage?)
     func gameViewDidRequestMainMenu(score: Int, completion: @escaping () -> Void)
+    /// ゲームオーバーの画面から「もう一度」か「メニュー」で離れるときに呼ばれる。
+    /// 全画面広告は、ゲームオーバーの瞬間ではなくここで出す(「続きから」を選ぶ前に割り込まないため)。
+    func gameViewWillLeaveGameOver()
     func gameViewDidEndGame(score: Int, usedContinue: Bool)
     /// 自己ベストを更新した瞬間に呼ばれる(ゲームオーバーとは独立)。
     func gameViewDidUpdateBestScore(_ best: Int)
@@ -479,6 +482,7 @@ final class GameView: UIView {
                 return
             }
             if menuBtnRect.contains(p) {
+                delegate?.gameViewWillLeaveGameOver()
                 let finalScore = score
                 delegate?.gameViewDidRequestMainMenu(score: finalScore) { [weak self] in
                     self?.phase = .title
@@ -486,6 +490,7 @@ final class GameView: UIView {
                 return
             }
             if retryBtnRect.contains(p) {
+                delegate?.gameViewWillLeaveGameOver()
                 resetGame(); phase = .playing
                 return
             }
