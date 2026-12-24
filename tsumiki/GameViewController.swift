@@ -164,7 +164,7 @@ extension GameViewController: GameViewDelegate {
         }
     }
 
-    /// 初回プレイを終えたこのタイミングで、ATT許諾 → 広告SDK初期化、の順に進める。
+    /// 初回プレイを終えたこのタイミングで、説明 → ATT許諾 → 広告SDK初期化、の順に進める。
     /// GDPR/CCPA同意(InMobi Choice)は起動時に AppDelegate 側で毎回確認済みなので、
     /// ここでは ATT の順序(起動直後ではなく初回プレイ後)だけを担当する。
     private func offerTrackingPrimerIfNeeded() {
@@ -173,19 +173,21 @@ extension GameViewController: GameViewDelegate {
         presentTrackingPrimerAlert()
     }
 
-    /// システムのATTダイアログの前に、簡単な説明を挟む(許諾率を上げるための「プリパーミッション」)。
-    /// 「今はしない」を選んだ場合はこのセッション中は再度出さず、広告は次回起動以降にお預けにする。
+    /// システムのATTダイアログの前に、何のための許可かを伝える説明を1枚挟む。
+    /// Apple の指針(5.1.1)に合わせ、ボタンは OS のダイアログへ進む「次へ」の1つだけにし、「許可」の語を使わない。
+    /// 以前は「許可する」「今はしない」の2択で、「今はしない」を選ぶと ATT が未決定のまま残り、
+    /// 次に起動しても広告 SDK が初期化されなかった(バナー・インステが出ず、「続きから」の広告も読み込めない)。
+    /// 文言はダンジョンローグ(DR-023)・深海戦航(DS-009)と同じ形。
     private func presentTrackingPrimerAlert() {
         let alert = UIAlertController(
-            title: "広告を最適化しますか？",
-            message: "トラッキングを許可すると、広告が最適化されて、このゲームを無料で続けられます。",
+            title: "次を積む前に、正直な話",
+            message: "\nこのゲームを無料で遊べるのは、\n広告の収入があるからです。\n\n次の画面で許可してもらえると、\nあなたに合った広告が出やすくなり、\n収入も増えやすくなります。\n新しい色や遊びを作る元手です。\n\n断っても大丈夫。\n遊べる内容も、広告の数も同じです。",
             preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "許可する", style: .default) { [weak self] _ in
+        alert.addAction(UIAlertAction(title: "次へ", style: .default) { [weak self] _ in
             AdsManager.shared.requestTrackingThenStart {
                 DispatchQueue.main.async { self?.installBannerIfNeeded() }
             }
         })
-        alert.addAction(UIAlertAction(title: "今はしない", style: .cancel))
         present(alert, animated: true)
     }
 }

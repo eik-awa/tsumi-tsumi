@@ -246,7 +246,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "積み積みの結果画像を写真に保存します。";
-				INFOPLIST_KEY_NSUserTrackingUsageDescription = "広告をあなたに合わせて表示するために、許可をお願いします。";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "あなたに合った広告の表示と、広告の効果の測定に、端末の識別子を使います。許可しなくても、遊べる内容は変わりません。";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
@@ -290,7 +290,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "積み積みの結果画像を写真に保存します。";
-				INFOPLIST_KEY_NSUserTrackingUsageDescription = "広告をあなたに合わせて表示するために、許可をお願いします。";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "あなたに合った広告の表示と、広告の効果の測定に、端末の識別子を使います。許可しなくても、遊べる内容は変わりません。";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
