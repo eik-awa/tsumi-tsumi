@@ -532,6 +532,7 @@ final class GameView: UIView {
         score = 0; comboMsg = nil
         lastComment = ""
         hasUsedContinue = false
+        Haptics.prepare()
         spawnMoving()
     }
 
@@ -589,6 +590,7 @@ final class GameView: UIView {
         pieces = []; rings = []
         combo = 0; comboMsg = nil
         hasUsedContinue = true
+        Haptics.prepare()
         spawnMoving()
         phase = .playing
     }
@@ -625,6 +627,7 @@ final class GameView: UIView {
             pieces.append(FallingPiece(x: px, z: pz, w: mv.w, d: mv.d, y: yLevel, hue: blockHue(idx: mv.idx)))
             moving = nil
             overAt = t
+            Haptics.play(.fail)
             score = stack.count - 1
             if score > best {
                 best = score
@@ -653,6 +656,7 @@ final class GameView: UIView {
             rings.append(Ring(x: top.x, z: top.z, y: yLevel))
             comboMsg = (n: combo, until: t + 1.0)
             AudioManager.shared.playSE("se_perfect")
+            Haptics.play(.perfect(combo: combo))
         } else {
             combo = 0; comboMsg = nil
             let sign: CGFloat = delta > 0 ? 1 : -1
@@ -667,6 +671,7 @@ final class GameView: UIView {
                 pieces.append(FallingPiece(x: top.x, z: pieceCenter, w: top.w, d: abs(delta), y: yLevel, hue: blockHue(idx: mv.idx)))
             }
             AudioManager.shared.playSE("se_good")
+            Haptics.play(.place)
         }
 
         stack.append(nb)
