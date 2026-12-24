@@ -320,6 +320,12 @@ final class GameView: UIView {
 
     // 1 ゲームにつき 1 回だけ「続きから」を使えるフラグ
     private var hasUsedContinue = false
+    /// 「続きから」を押して、動画の広告の結果を待っている間は true。
+    /// 広告の読み込みには最大 10 秒かかることがあり、その間にほかのボタン(「もう一度」など)を押せると、
+    /// 新しいゲームの途中で広告が始まり、見終えると新しいゲームに「続きから」が掛かってしまう。
+    /// 待っている間はゲームオーバーの画面のボタンを受け付けず、ボタンに読み込み中と出す。
+    private var isWaitingForContinueAd = false
+    private var continueRequestedAt: CFTimeInterval = 0
 
     // Tap zones (set during draw, consumed in handleTap)
     private var settingsBtnRect: CGRect = .zero
@@ -449,16 +455,32 @@ final class GameView: UIView {
         case .playing:
             drop()
         case .over:
-            guard t - overAt > 0.4 else { return }
+            // 結果の知らせがどうしても届かないときに画面が固まらないよう、押してから 15 秒たっても
+            // 広告が表示されていなければ(読み込みの待ちは最大 10 秒)、待つのをやめてまた押せるようにする。
+            if isWaitingForContinueAd, t - continueRequestedAt > 15,
+               window?.rootViewController?.presentedViewController == nil {
+                isWaitingForContinueAd = false
+                setNeedsDisplay()
+            }
+            guard t - overAt > 0.4, !isWaitingForContinueAd else { return }
             if continueBtnRect.contains(p) && !hasUsedContinue && canContinueToday {
+                isWaitingForContinueAd = true
+                continueRequestedAt = t
+                setNeedsDisplay()
                 delegate?.gameViewDidRequestContinue { [weak self] success in
-                    guard success else { return }
-                    if let self {
-                        self.continueGame()
-                        Analytics.logEvent("reward_granted", parameters: ["context": "continue"])
-                    } else {
-                        Analytics.logEvent("reward_lost", parameters: ["context": "continue", "reason": "screen_changed"])
+                    guard let self else {
+                        if success { Analytics.logEvent("reward_lost", parameters: ["context": "continue", "reason": "screen_changed"]) }
+                        return
                     }
+                    self.isWaitingForContinueAd = false
+                    self.setNeedsDisplay()
+                    guard success else { return }
+                    guard self.phase == .over else {
+                        Analytics.logEvent("reward_lost", parameters: ["context": "continue", "reason": "screen_changed"])
+                        return
+                    }
+                    self.continueGame()
+                    Analytics.logEvent("reward_granted", parameters: ["context": "continue"])
                 }
                 return
             }
@@ -532,6 +554,7 @@ final class GameView: UIView {
         score = 0; comboMsg = nil
         lastComment = ""
         hasUsedContinue = false
+        isWaitingForContinueAd = false
         spawnMoving()
     }
 
@@ -541,6 +564,11 @@ final class GameView: UIView {
         guard let stored = ud.object(forKey: CONTINUE_DATE_KEY) as? Date,
               Calendar.current.isDateInToday(stored) else { return true }
         return ud.integer(forKey: CONTINUE_COUNT_KEY) < CONTINUE_DAILY_LIMIT
+    }
+
+    /// 「続きから」のボタンの文字。広告の結果を待っている間は、押したことが伝わるよう読み込み中と出す。
+    private var continueButtonLabel: String {
+        isWaitingForContinueAd ? "広告を読み込み中…" : "続きから（広告を見る）"
     }
 
     /// 「続きから」のボタンに添える一言。続けると何が得られるかを、押す前に伝える。
@@ -1097,7 +1125,7 @@ final class GameView: UIView {
         // 「続きから」は 1 ゲームにつき 1 回・1 日 3 回まで表示
         if showContinue {
             let continueRect = CGRect(x: (W - bw) / 2, y: y, width: bw, height: m.continueH)
-            drawButton(label: "続きから（広告を見る）", note: currentContinueNote, rect: continueRect, cream: cream, filled: true)
+            drawButton(label: continueButtonLabel, note: currentContinueNote, rect: continueRect, cream: cream, filled: true)
             continueBtnRect = continueRect
             y += m.continueH + gap
         }
@@ -1164,7 +1192,7 @@ final class GameView: UIView {
         // 「続きから」は 1 ゲームにつき 1 回・1 日 3 回まで表示
         if showContinue {
             let continueRect = CGRect(x: colCenterX - fullBW / 2, y: y, width: fullBW, height: continueH)
-            drawButton(label: "続きから（広告を見る）", note: note, rect: continueRect, cream: cream, filled: true)
+            drawButton(label: continueButtonLabel, note: note, rect: continueRect, cream: cream, filled: true)
             continueBtnRect = continueRect
             y += continueH + gap
         }
