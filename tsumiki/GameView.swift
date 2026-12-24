@@ -317,6 +317,11 @@ final class GameView: UIView {
     private var best: Int = 0
     private var comboMsg: (n: Int, until: TimeInterval)?
     private var lastComment: String = ""
+    /// この回を始めたときの自己ベスト。遊んでいる間の「自己ベストまで あと○」に使う
+    /// (best はゲームオーバーのときに更新されるので、「続きから」のあとも始めたときの値で比べる)。
+    private var runStartBest: Int = 0
+    /// 遊んでいる間に自己ベストを越えた瞬間の「自己ベスト更新！」を出しておく時刻。
+    private var newBestMsgUntil: TimeInterval = 0
 
     // 1 ゲームにつき 1 回だけ「続きから」を使えるフラグ
     private var hasUsedContinue = false
@@ -531,6 +536,8 @@ final class GameView: UIView {
         hue0 = CGFloat.random(in: 0..<360)
         score = 0; comboMsg = nil
         lastComment = ""
+        runStartBest = best
+        newBestMsgUntil = 0
         hasUsedContinue = false
         spawnMoving()
     }
@@ -560,6 +567,16 @@ final class GameView: UIView {
             }
         }
         return parts.isEmpty ? nil : parts.joined(separator: "・")
+    }
+
+    /// 遊んでいる間、点数の下に添える一言。
+    /// - runStartBest: この回を始めたときの自己ベスト。0(初めて遊ぶ)なら何も出さない。
+    static func playingBestNote(score: Int, runStartBest: Int) -> String? {
+        guard runStartBest > 0 else { return nil }
+        if score > runStartBest { return "NEW BEST" }
+        let toNewBest = runStartBest - score + 1
+        if toNewBest <= 10 { return "自己ベストまで あと\(toNewBest)" }
+        return "BEST \(runStartBest)"
     }
 
     private var currentContinueNote: String? {
@@ -672,6 +689,10 @@ final class GameView: UIView {
         stack.append(nb)
         camTarget = CGFloat(stack.count - 1) * BLOCK_H
         score = stack.count - 1
+        // 自己ベストを越えた瞬間だけ知らせる(点数は1段ずつしか増えないので、ちょうど越えた1回だけ)。
+        if runStartBest > 0 && score == runStartBest + 1 {
+            newBestMsgUntil = t + 1.4
+        }
         spawnMoving()
     }
 
@@ -959,6 +980,29 @@ final class GameView: UIView {
             let scoreH = ("\(score)" as NSString).size(withAttributes: scoreAttr).height
             drawCentered("\(score)", attrs: scoreAttr, in: W, at: H * 0.05)
 
+            // 点数の下に、自己ベストまでの残り(越えたら NEW BEST)。PERFECT はその下に出す。
+            var lineY = H * 0.05 + scoreH + 2
+            let gold = UIColor(red: 1, green: 233/255, blue: 184/255, alpha: 1)
+            if t < newBestMsgUntil {
+                let remain = newBestMsgUntil - t
+                let a = CGFloat(remain < 0.3 ? remain / 0.3 : 1)
+                let flashAttr: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: 17, weight: .bold),
+                    .foregroundColor: gold.withAlphaComponent(a), .kern: 4.0
+                ]
+                drawCentered("自己ベスト更新！", attrs: flashAttr, in: W, at: lineY)
+                lineY += ("自己ベスト更新！" as NSString).size(withAttributes: flashAttr).height + 4
+            } else if let note = Self.playingBestNote(score: score, runStartBest: runStartBest) {
+                let isNew = score > runStartBest
+                let noteAttr: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: 13, weight: isNew ? .bold : .medium),
+                    .foregroundColor: isNew ? gold.withAlphaComponent(0.95) : cream.withAlphaComponent(0.7),
+                    .kern: 2.5
+                ]
+                drawCentered(note, attrs: noteAttr, in: W, at: lineY)
+                lineY += (note as NSString).size(withAttributes: noteAttr).height + 4
+            }
+
             if let msg = comboMsg, t < msg.until {
                 let elapsed = msg.until - t
                 let a = CGFloat(elapsed < 0.3 ? elapsed / 0.3 : 1)
@@ -968,7 +1012,7 @@ final class GameView: UIView {
                     .foregroundColor: UIColor(red: 1, green: 233/255, blue: 184/255, alpha: a),
                     .kern: 5.0
                 ]
-                drawCentered(text, attrs: comboAttr, in: W, at: H * 0.05 + scoreH + 6)
+                drawCentered(text, attrs: comboAttr, in: W, at: lineY + 4)
             }
 
         case .over:
