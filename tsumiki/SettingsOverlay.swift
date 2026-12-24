@@ -48,6 +48,10 @@ final class SettingsOverlay: UIView {
     private let otherAppsLabel = UILabel()
     private var otherAppButtons: [UIButton] = []
 
+    /// プライバシーポリシー(Web のページを開く)。審査ガイドライン 5.1.1 で、アプリの中からも見られるようにする。
+    private let policyButton = UIButton(type: .system)
+    static let privacyPolicyURL = URL(string: "https://eik-awa.github.io/privacy_policy/")!
+
     private let closeButton = UIButton(type: .system)
 
     var onClose: (() -> Void)?
@@ -160,6 +164,17 @@ final class SettingsOverlay: UIView {
             otherAppButtons.append(b)
         }
 
+        policyButton.setTitle("プライバシーポリシー", for: .normal)
+        policyButton.setTitleColor(cream.withAlphaComponent(0.85), for: .normal)
+        policyButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+        policyButton.accessibilityIdentifier = "privacy-policy"
+        policyButton.accessibilityHint = "Safari でプライバシーポリシーのページを開きます"
+        policyButton.layer.cornerRadius = 10
+        policyButton.layer.borderWidth = 1
+        policyButton.layer.borderColor = cream.withAlphaComponent(0.25).cgColor
+        policyButton.addTarget(self, action: #selector(policyTapped), for: .touchUpInside)
+        scrollView.addSubview(policyButton)
+
         closeButton.setTitle("閉じる", for: .normal)
         closeButton.setTitleColor(cream, for: .normal)
         closeButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
@@ -231,6 +246,9 @@ final class SettingsOverlay: UIView {
             }
             y += Self.otherAppRowH + Self.otherAppGap
         }
+        y += 6
+        policyButton.frame = CGRect(x: 24, y: y, width: inner, height: 36)
+        y += 36 + Self.otherAppGap
         let contentH = y - Self.otherAppGap + 4
 
         // カード: タイトル(70) + 中身 + 閉じる(76)。画面に収まらないときは中身をスクロールさせる。
@@ -261,6 +279,7 @@ final class SettingsOverlay: UIView {
     @objc private func closeTapped() { onClose?() }
     @objc private func dimTapped() { onClose?() }
     @objc private func privacyTapped() { ConsentManager.shared.reopenConsentUI() }
+    @objc private func policyTapped() { openURL(Self.privacyPolicyURL) }
 
     @objc private func otherAppTapped(_ sender: UIButton) {
         guard OtherApp.all.indices.contains(sender.tag) else { return }
