@@ -1,3 +1,4 @@
+import FirebaseAnalytics
 import LinkPresentation
 import StoreKit
 import UIKit
@@ -124,6 +125,38 @@ extension GameViewController: GameViewDelegate {
 
     func gameViewDidRequestContinue(completion: @escaping (Bool) -> Void) {
         AdsManager.shared.showRewarded(from: self, completion: completion)
+    }
+
+    func gameViewDidRequestBlockThemes() {
+        gameView.isInputBlocked = true
+        Analytics.logEvent("theme_open", parameters: nil)
+        let overlay = BlockThemeOverlay(frame: view.bounds)
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlay.onClose = { [weak self, weak overlay] in
+            overlay?.removeFromSuperview()
+            self?.gameView.isInputBlocked = false
+        }
+        overlay.onSelect = { [weak self] theme in
+            Analytics.logEvent("theme_select", parameters: ["theme": theme.id])
+            self?.gameView.reloadBlockTheme()
+        }
+        overlay.onUnlockRequest = { [weak self] theme, completion in
+            guard let self else { completion(false); return }
+            Analytics.logEvent("theme_video_tap", parameters: ["theme": theme.id])
+            AdsManager.shared.showRewarded(from: self, context: "theme") { success in
+                DispatchQueue.main.async {
+                    if success {
+                        // 報酬広告の点検(視聴完了と付与の突き合わせ)で「続きから」と同じに数えられるように。
+                        Analytics.logEvent("reward_granted", parameters: ["context": "theme"])
+                        Analytics.logEvent("theme_unlock", parameters: ["theme": theme.id])
+                    } else {
+                        Analytics.logEvent("theme_video_fail", parameters: ["theme": theme.id])
+                    }
+                    completion(success)
+                }
+            }
+        }
+        view.addSubview(overlay)
     }
 
     func gameViewDidRequestRanking(score: Int?) {

@@ -290,6 +290,8 @@ protocol GameViewDelegate: AnyObject {
     func gameViewDidRequestContinue(completion: @escaping (Bool) -> Void)
     /// score は「今回の記録」を登録付きで見せたいときに渡す(タイトル画面からは nil)。
     func gameViewDidRequestRanking(score: Int?)
+    /// タイトルの「ブロックの色」から、色を選ぶ画面を開く。
+    func gameViewDidRequestBlockThemes()
 }
 
 // MARK: - GameView
@@ -312,6 +314,8 @@ final class GameView: UIView {
     private var phase: GamePhase = .title
     private var combo: Int = 0
     private var hue0: CGFloat = 0
+    /// ブロックの色の組み合わせ(見た目だけ)。1回ごとの始まりに、選んでいる色を読み直す。
+    private var theme: BlockTheme = BlockThemeStore.shared.selected
     private var overAt: TimeInterval = 0
     private var score: Int = 0
     private var best: Int = 0
@@ -331,6 +335,7 @@ final class GameView: UIView {
     private var continueBtnRect: CGRect = .zero
     private var rankingBtnRect: CGRect = .zero
     private var titleRankingBtnRect: CGRect = .zero
+    private var titleThemeBtnRect: CGRect = .zero
 
     // Tower viewing state
     private var preViewCamY: CGFloat = 0
@@ -445,6 +450,10 @@ final class GameView: UIView {
                 delegate?.gameViewDidRequestRanking(score: nil)
                 return
             }
+            if titleThemeBtnRect.contains(p) {
+                delegate?.gameViewDidRequestBlockThemes()
+                return
+            }
             resetGame(); phase = .playing
         case .playing:
             drop()
@@ -529,6 +538,7 @@ final class GameView: UIView {
         pieces = []; rings = []
         camY = 0; camTarget = 0; combo = 0
         hue0 = CGFloat.random(in: 0..<360)
+        theme = BlockThemeStore.shared.selected
         score = 0; comboMsg = nil
         lastComment = ""
         hasUsedContinue = false
@@ -600,7 +610,13 @@ final class GameView: UIView {
     }
 
     private func blockHue(idx: Int) -> CGFloat {
-        (hue0 + CGFloat(idx) * 7).truncatingRemainder(dividingBy: 360)
+        theme.hue(idx: idx, hue0: hue0)
+    }
+
+    /// 色を選ぶ画面で選び直したとき、タイトルの塔の色もすぐ変える。
+    func reloadBlockTheme() {
+        theme = BlockThemeStore.shared.selected
+        setNeedsDisplay()
     }
 
     private func movingPos(mv: MovingBlock) -> CGFloat {
@@ -898,6 +914,7 @@ final class GameView: UIView {
         continueBtnRect = .zero
         rankingBtnRect = .zero
         titleRankingBtnRect = .zero
+        titleThemeBtnRect = .zero
 
         switch phase {
         case .title:
@@ -944,10 +961,24 @@ final class GameView: UIView {
                 .foregroundColor: cream.withAlphaComponent(0.55), .kern: 3.0
             ]
             let rankY = tapY + tapH + 22
-            drawCentered("ランキングを見る", attrs: rankAttr, in: W, at: rankY)
             let rankSize = ("ランキングを見る" as NSString).size(withAttributes: rankAttr)
-            titleRankingBtnRect = CGRect(x: (W - rankSize.width) / 2, y: rankY, width: rankSize.width, height: rankSize.height)
+            // ブロックの色(見た目だけ)。広告の準備は初めの1回を遊び終えてから始まるので、遊んだあとに出す。
+            // 縦は「ランキングを見る」の下、横は高さが足りないので左右に並べる。
+            let showsTheme = best > 0
+            let sideBySide = showsTheme && W > H
+            let rankCX = sideBySide ? W / 2 - 90 : W / 2
+            drawCentered("ランキングを見る", attrs: rankAttr, in: W, at: rankY, centerX: rankCX)
+            titleRankingBtnRect = CGRect(x: rankCX - rankSize.width / 2, y: rankY, width: rankSize.width, height: rankSize.height)
                 .insetBy(dx: -20, dy: -14)
+
+            if showsTheme {
+                let themeSize = ("ブロックの色" as NSString).size(withAttributes: rankAttr)
+                let themeCX = sideBySide ? W / 2 + 90 : W / 2
+                let themeY = sideBySide ? rankY : rankY + rankSize.height + 22
+                drawCentered("ブロックの色", attrs: rankAttr, in: W, at: themeY, centerX: themeCX)
+                titleThemeBtnRect = CGRect(x: themeCX - themeSize.width / 2, y: themeY, width: themeSize.width, height: themeSize.height)
+                    .insetBy(dx: -20, dy: sideBySide ? -14 : -10)
+            }
 
             // Settings gear (top-right)
             drawSettingsButton(cream: cream, in: rect)
@@ -1418,25 +1449,7 @@ final class GameView: UIView {
     // MARK: Color Helpers
 
     private func blockColors(hue: CGFloat) -> (top: CGColor, right: CGColor, left: CGColor) {
-        (hsl(hue, 0.52, 0.64), hsl(hue, 0.50, 0.49), hsl(hue, 0.52, 0.40))
-    }
-
-    private func hsl(_ h: CGFloat, _ s: CGFloat, _ l: CGFloat) -> CGColor {
-        let hNorm = h / 360
-        let c = (1 - abs(2 * l - 1)) * s
-        let sector = hNorm * 6
-        let x = c * (1 - abs(sector.truncatingRemainder(dividingBy: 2) - 1))
-        let m = l - c / 2
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
-        switch Int(sector) {
-        case 0: r = c; g = x
-        case 1: r = x; g = c
-        case 2: g = c; b = x
-        case 3: g = x; b = c
-        case 4: r = x; b = c
-        default: r = c; b = x
-        }
-        return CGColor(red: r + m, green: g + m, blue: b + m, alpha: 1)
+        theme.colors(hue: hue)
     }
 }
 
