@@ -34,6 +34,8 @@ final class AdsManager: NSObject {
     /// いたため、最後まで見たのにコンティニューできないことがありえた。
     private var showingRewardedAd: LPMRewardedAd?
     private var rewardGranted = false
+    /// 今出しているリワード広告がどのボタンからか(計測の context)。「続きから」か「ブロックの色」。
+    private var rewardedContext = "continue"
     private var rewardedPending: ((Bool) -> Void)?
     /// ロード開始時刻。`didLoadAd` / `didFailToLoadAd` で nil に戻す。
     /// 45秒経過してもどちらのコールバックも返らない場合(広告ブロックによるパケット破棄など)は
@@ -234,7 +236,8 @@ final class AdsManager: NSObject {
 
     /// 広告を表示する。視聴完了で true、未ロード/失敗/途中離脱で false をコールバック。
     /// デバッグ端末では本番広告を消費せず、モーダルで 3 秒待って成功を返す。
-    func showRewarded(from viewController: UIViewController, completion: @escaping (Bool) -> Void) {
+    func showRewarded(from viewController: UIViewController, context: String = "continue", completion: @escaping (Bool) -> Void) {
+        rewardedContext = context
         if DebugDeviceConfig.isDebugDevice {
             let alert = UIAlertController(
                 title: "テスト広告",
@@ -384,10 +387,10 @@ extension AdsManager: LPMRewardedAdDelegate {
     func didRewardAd(with adInfo: LPMAdInfo, reward: LPMReward) {
         // 広告SDKが視聴完了を返した回数。ゲーム側の reward_granted と突き合わせ、
         // 見たのにコンティニューできていないことをレポートで検知する。
-        Analytics.logEvent("reward_ad_completed", parameters: ["context": "continue"])
+        Analytics.logEvent("reward_ad_completed", parameters: ["context": rewardedContext])
         rewardGranted = true
         if rewardedOnResult == nil {
-            Analytics.logEvent("reward_lost", parameters: ["context": "continue", "reason": "not_pending"])
+            Analytics.logEvent("reward_lost", parameters: ["context": rewardedContext, "reason": "not_pending"])
         }
         finishRewarded(true)
     }
