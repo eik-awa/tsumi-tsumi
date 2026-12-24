@@ -101,7 +101,7 @@ extension GameViewController: GameViewDelegate {
     func gameViewDidRequestShare(score: Int, image: UIImage?) {
         let text = """
         「積み積み」で \(score) 段まで積めた！
-        https://apps.apple.com/gm/app/積み積み/id6779612241
+        https://apps.apple.com/jp/app/id6779612241
         """
         // プレビュー（共有シート上部のアイコン横）に見出しを出す。
         let previewTitle = "「積み積み」で \(score) 段まで積めた！"
