@@ -17,6 +17,7 @@
 
 import Foundation
 import UIKit
+import StoreKit
 import InMobiCMP
 import IronSource
 import FirebaseAnalytics
@@ -58,6 +59,32 @@ final class ConsentManager: NSObject, ChoiceCmpDelegate, CCPADelegate {
         self.didComplete = false
         self.consentUIVisible = false
 
+        // この同意画面は EEA/UK・米国向けで、日本では要らない。ところが startChoice を呼ぶと、CMP は
+        // 日本と判定していても画面を出す(表示を止める API は無い)。遊ぶ前に長い文面が挟まり、続く
+        // トラッキング許可も読まれにくくなるため、日本と分かった端末では CMP を起動しない。
+        // 国が分からないとき・日本以外は、今までどおり CMP に任せる。
+        // すでに同意・拒否を答えた人は、その選択を保ち、設定から変えられるように CMP を起動する。
+        // (ダンジョンローグの ConsentManager と同じ直し)
+        guard !hasStoredConsentChoice else {
+            startChoice()
+            return
+        }
+        RegionCheck.isJapan { [weak self] isJapan in
+            guard let self else { return }
+            if isJapan {
+                self.finishOnce(resolved: true)
+            } else {
+                self.startChoice()
+            }
+        }
+    }
+
+    /// この端末で、同意画面に一度でも答えているか(答えると IAB の同意文字列が保存される)。
+    private var hasStoredConsentChoice: Bool {
+        !(UserDefaults.standard.string(forKey: "IABTCF_TCString") ?? "").isEmpty
+    }
+
+    private func startChoice() {
         // ネットワーク不調などで CMP からの応答が一切来ない場合の保険。
         // 同意 UI が画面に表示されている最中(consentUIVisible == true)はタイムアウトをスキップし、
         // ユーザーが選択するまで待つ。
@@ -203,5 +230,52 @@ final class ConsentManager: NSObject, ChoiceCmpDelegate, CCPADelegate {
     func didReceiveCCPAConsent(string: String) {
         // didReceiveUSRegulationsConsent 側の構造化データで setCCPA 済みのため、ここでは記録のみ。
         print("[Consent] US privacy string: \(string)")
+    }
+}
+
+// MARK: - 国の判定
+
+/// 端末が日本にあるかを、IP アドレスの国で判定する(ダンジョンローグ・深海戦航の RegionCheck と同じ取得先)。
+/// 日本と分かったときだけ 7 日間覚えておき、次からは通信しない。
+/// 取れないときは App Store の国で判定し、それも無ければ「日本ではない」とみなす(= 同意画面を出す側)。
+enum RegionCheck {
+    private static let stampKey = "tt_region_japan_ts"
+    private static let ttl: TimeInterval = 7 * 24 * 3600
+
+    /// completion はメインスレッドで1回だけ呼ぶ。
+    static func isJapan(completion: @escaping (Bool) -> Void) {
+        let stamp = UserDefaults.standard.double(forKey: stampKey)
+        let age = Date().timeIntervalSince1970 - stamp
+        if stamp > 0, age >= 0, age < ttl {
+            DispatchQueue.main.async { completion(true) }
+            return
+        }
+
+        var request = URLRequest(url: URL(string: "https://www.cloudflare.com/cdn-cgi/trace")!)
+        request.timeoutInterval = 4
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            let ok = (response as? HTTPURLResponse)?.statusCode == 200
+            let country = ok ? countryCode(fromTrace: data.flatMap { String(data: $0, encoding: .utf8) } ?? "") : nil
+            DispatchQueue.main.async {
+                if country == "JP" {
+                    UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: stampKey)
+                }
+                if let country {
+                    completion(country == "JP")
+                } else {
+                    completion(SKPaymentQueue.default().storefront?.countryCode == "JPN")
+                }
+            }
+        }.resume()
+    }
+
+    /// 応答の "loc=JP" の行から国コードを取り出す。無い・不明(XX)なら nil。
+    static func countryCode(fromTrace text: String) -> String? {
+        for line in text.split(whereSeparator: \.isNewline) where line.hasPrefix("loc=") {
+            let code = line.dropFirst(4).trimmingCharacters(in: .whitespaces).uppercased()
+            return code.count == 2 && code != "XX" ? code : nil
+        }
+        return nil
     }
 }
