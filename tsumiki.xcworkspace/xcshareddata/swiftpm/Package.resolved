@@ -1,5 +1,5 @@
 {
-  "originHash" : "5e9b527b190a8c666ea8c5934119daf540c5837efa0377973461a2242c1120d9",
+  "originHash" : "d17971450982bb47cf9bf30fe23c6ce72d9b724aeb0336081e9f9d930def7a06",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -119,6 +119,15 @@
       }
     },
     {
+      "identity" : "levelplay-vungle-adapter-swift-package",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ironsource-mobile/LevelPlay-Vungle-Adapter-Swift-Package",
+      "state" : {
+        "branch" : "main",
+        "revision" : "046762a2d6d2dea084603a908131980ac2965a6b"
+      }
+    },
+    {
       "identity" : "nanopb",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/firebase/nanopb.git",
@@ -152,6 +161,15 @@
       "state" : {
         "revision" : "0e6a0bb207582a954de5d076a20c28d9d5d0686f",
         "version" : "4.22.0"
+      }
+    },
+    {
+      "identity" : "vungleadssdk-swiftpackagemanager",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Vungle/VungleAdsSDK-SwiftPackageManager",
+      "state" : {
+        "revision" : "46320e4292866cc42a50786b4107f5eeb2e84039",
+        "version" : "7.8.1"
       }
     }
   ],
